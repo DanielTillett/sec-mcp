@@ -2,33 +2,26 @@
 
 A Model Context Protocol (MCP) server that provides comprehensive access to the U.S. Securities and Exchange Commission's EDGAR (Electronic Data Gathering, Analysis, and Retrieval) system. This server enables AI assistants and applications to search, retrieve, and analyze public company filings, financial statements, and **dimensional XBRL data** from the SEC's database.
 
-## 🚀 Key Features
+## Key Features
 
-- 🏢 **Company Discovery**: Find companies by name or ticker with real-time SEC data
-- 📋 **Complete Filing Access**: Full company submission histories and document details  
-- 📊 **Advanced XBRL Analysis**: Extract dimensional financial facts with geographic/segment breakdowns
-- 🔍 **Intelligent Fact Search**: Find specific financial values with dimensional context
-- 📈 **Business Intelligence**: Automated fact classification and table generation
-- 🌐 **Multi-API Integration**: Robust fallback mechanisms across SEC endpoints
-- ⚡ **Real-time Data**: Direct access to SEC's live EDGAR database
-- 🔌 **MCP Compatible**: Works seamlessly with Cursor, Claude Desktop, and other MCP clients
+- **Company Discovery**: Find companies by name or ticker with real-time SEC data
+- **Complete Filing Access**: Full company submission histories and document details  
+- **Advanced XBRL Analysis**: Extract dimensional financial facts with geographic/segment breakdowns
+- **Intelligent Fact Search**: Find specific financial values with dimensional context
+- **Business Intelligence**: Automated fact classification and table generation
+- **Multi-API Integration**: Robust fallback mechanisms across SEC endpoints
+- **Real-time Data**: Direct access to SEC's live EDGAR database
+- **MCP Compatible**: Works seamlessly with Cursor, Claude Desktop, and other MCP clients
 
-## 🌍 European Filings - Sister Project
+## European Filings - Sister Project
 
 Looking for **European company financial data**? Check out our companion server:
 
 **[EU Filings MCP Server](https://github.com/openpharma-org/eu-filings-mcp-server)** - Access financial filings from 27+ EU countries via ESEF (European Single Electronic Format)
 
-**Key Features**:
-- 🌍 Pan-European coverage (France, Germany, Italy, Spain, Netherlands, UK, Denmark, Switzerland, and more)
-- 📊 IFRS XBRL data extraction with dimensional analysis
-- 🔍 Company search by name or LEI (Legal Entity Identifier)
-- 📈 Advanced features: fact tables, time-series analysis, dimensional facts
-- 23,000+ filings accessible via filings.xbrl.org free API
-
 **98% feature parity** with this SEC server, optimized for European regulatory frameworks.
 
-## 🎯 Dimensional XBRL Capabilities
+## Dimensional XBRL Capabilities
 
 ### Revolutionary Fact Table Generation
 
@@ -44,7 +37,7 @@ Extract precise financial facts with complete dimensional context:
 ```
 
 **Returns dimensional facts like:**
-- 🎯 **$638.0M** = J&J Electrophysiology **Non-US Revenue** (Q1 2025)
+- **$638.0M** = J&J Electrophysiology **Non-US Revenue** (Q1 2025)
 - 📊 Complete dimensional breakdown: Geography + Business Segment + Subsegment
 - 🏷️ Full XBRL context: `us-gaap:NonUsMember` + `jnj:MedTechMember` + `jnj:ElectrophysiologyMember`
 
@@ -211,10 +204,10 @@ Enhanced filtering with date ranges and form types.
 
 ### SEC API Compliance
 
-- ✅ **Official Endpoints**: Uses `data.sec.gov` APIs per SEC guidelines
-- ✅ **Proper User-Agent**: `SEC-Research-Tool/1.0 (contact@research.org)`
-- ✅ **Rate Limiting**: Respects 10 requests/second SEC limit
-- ✅ **Error Recovery**: Graceful degradation with meaningful diagnostics
+- **Official Endpoints**: Uses `data.sec.gov` APIs per SEC guidelines
+- **Proper User-Agent**: `SEC-Research-Tool/1.0 (contact@research.org)`
+- **Rate Limiting**: Respects 10 requests/second SEC limit
+- **Error Recovery**: Graceful degradation with meaningful diagnostics
 
 ### iXBRL Parser Technology
 
@@ -223,7 +216,7 @@ Enhanced filtering with date ranges and form types.
 - **Business Classification**: Automatically categorizes facts by type and dimensional scope
 - **Context Resolution**: Maps XBRL contexts to readable dimensional breakdowns
 
-## 🎯 Real-World Use Cases
+## Real-World Use Cases
 
 ### Investment Analysis
 ```json
@@ -275,7 +268,7 @@ Enhanced filtering with date ranges and form types.
 ```
 *Compare operating income across all companies for Q3 2024*
 
-## 📥 Installation & Setup
+## Installation & Setup
 
 ### Quick Start with Claude Desktop
 
@@ -292,7 +285,7 @@ Add to your Claude Desktop MCP configuration:
 }
 ```
 
-## 📊 SEC Filing Reference
+## SEC Filing Reference
 
 ### Major Form Types
 
@@ -376,7 +369,7 @@ Primary financial concepts:
 }
 ```
 
-## 🎯 Performance Optimization
+## Performance Optimization
 
 ### Best Practices
 
@@ -388,8 +381,8 @@ Primary financial concepts:
 
 ## Resources
 
-- 🏛️ **SEC EDGAR**: [Official SEC Resources](https://www.sec.gov/edgar)
-- 📊 **XBRL Resources**: [XBRL.org](https://www.xbrl.org/)
+- **SEC EDGAR**: [Official SEC Resources](https://www.sec.gov/edgar)
+- **XBRL Resources**: [XBRL.org](https://www.xbrl.org/)
 
 ---
 

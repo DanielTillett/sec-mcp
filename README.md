@@ -38,8 +38,8 @@ Extract precise financial facts with complete dimensional context:
 
 **Returns dimensional facts like:**
 - **$638.0M** = J&J Electrophysiology **Non-US Revenue** (Q1 2025)
-- 📊 Complete dimensional breakdown: Geography + Business Segment + Subsegment
-- 🏷️ Full XBRL context: `us-gaap:NonUsMember` + `jnj:MedTechMember` + `jnj:ElectrophysiologyMember`
+- Complete dimensional breakdown: Geography + Business Segment + Subsegment
+- Full XBRL context: `us-gaap:NonUsMember` + `jnj:MedTechMember` + `jnj:ElectrophysiologyMember`
 
 ### Business Intelligence Extraction
 
@@ -49,7 +49,7 @@ Automatically classifies and analyzes financial facts:
 - **Segment Revenue**: Business division analysis
 - **Comparative Analysis**: Cross-product and cross-geography insights
 
-## 📊 Complete API Reference
+## Complete API Reference
 
 The server provides a unified `sec_edgar` tool with **10 powerful methods**:
 
@@ -386,4 +386,4 @@ Primary financial concepts:
 
 ---
 
-**⚠️ Important**: This is an unofficial tool. Please respect SEC's data usage guidelines and terms of service. Always verify critical financial data through official SEC sources.
+**Important**: This is an unofficial tool. Please respect SEC's data usage guidelines and terms of service. Always verify critical financial data through official SEC sources.

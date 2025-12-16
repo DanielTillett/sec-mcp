@@ -21,9 +21,26 @@ Looking for **European company financial data**? Check out our companion server:
 
 **98% feature parity** with this SEC server, optimized for European regulatory frameworks.
 
+
+## Usage
+
+Add the server to your MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "sec-mcp-server": {
+      "command": "node",
+      "args": ["/path/to/sec-mcp-server/build/index.js"],
+      "env": {}
+    }
+  }
+}
+```
+
 ## Dimensional XBRL Capabilities
 
-### Revolutionary Fact Table Generation
+### Fact Table Generation
 
 Extract precise financial facts with complete dimensional context:
 

@@ -24,8 +24,6 @@ Looking for **European company financial data**? Check out our companion server:
 
 ## Usage
 
-Add the server to your MCP client configuration:
-
 ```json
 {
   "mcpServers": {
@@ -285,23 +283,6 @@ Enhanced filtering with date ranges and form types.
 ```
 *Compare operating income across all companies for Q3 2024*
 
-## Installation & Setup
-
-### Quick Start with Claude Desktop
-
-Add to your Claude Desktop MCP configuration:
-
-```json
-{
-  "mcpServers": {
-    "sec-edgar": {
-      "command": "npx",
-      "args": ["@openpharma-org/sec-mcp"]
-    }
-  }
-}
-```
-
 ## SEC Filing Reference
 
 ### Major Form Types
@@ -338,7 +319,7 @@ Primary financial concepts:
 - Business: `*:TechnologyMember`, `*:HealthcareMember`, `*:MedTechMember`
 - Products: `*:ElectrophysiologyMember`, `*:OrthopedicsMember`
 
-## 🔍 Advanced Query Patterns
+## Advanced Query Patterns
 
 ### Finding Dimensional Revenue Facts
 ```json

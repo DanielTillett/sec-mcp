@@ -1,10 +1,71 @@
 # SEC EDGAR MCP server
 
-This fork of [OpenPharma SEC MCP](https://github.com/openpharma-org/sec-mcp) provides read-only company lookups, filings and XBRL data through one MCP tool, `sec-edgar`.
+Find issuers, filings and company facts in EDGAR.
 
-## Setup
+Set `SEC_USER_AGENT` to your organisation and a monitored email address. A denied request does not establish that the issuer has no filings.
 
-Use Node.js 26 or later. Run `npm ci` and `npm test`. The tests build `build/index.js` and run against offline fixtures. Start the stdio server with `node build/index.js` or run `npm start` from source.
+## Connect a client
+
+Use Node.js 26 or later. Run these commands in the repository directory.
+
+```sh
+npm ci
+npm test
+```
+
+Replace `/absolute/path/to` with the directory that contains your checkout. Add this entry to your client’s Model Context Protocol (MCP) configuration. The client starts the server over standard input and output.
+
+```json
+{
+  "mcpServers": {
+    "sec": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/sec-mcp/build/index.js"
+      ]
+    }
+  }
+}
+```
+
+## Try a request
+
+Select `sec-edgar` in your MCP client. Pass this JSON as the tool arguments.
+
+```json
+{
+  "method": "get_company_cik",
+  "ticker": "AAPL"
+}
+```
+
+## Use with BioClaw
+
+Set `SEC_MCP_SERVER_PATH` in BioClaw’s `.env` to the absolute path of this checkout. Run `npm run test:sec` from BioClaw to check the [whole suite](https://github.com/DanielTillett/bioclaw/blob/main/docs/servers.md). Prepare the other servers in the suite first.
+
+## Operation reference
+
+The server exposes 1 tool and 11 operations.
+
+### `sec-edgar`
+
+Pass one of these values in `method`. Use `tools/list` to check the input schema. Each row shows the other fields in one example request. A dash means the example used only `method`.
+
+| Method | Example fields |
+| --- | --- |
+| `search_companies` | `query` |
+| `get_company_cik` | `ticker` |
+| `get_company_submissions` | `cik_or_ticker` |
+| `get_company_facts` | `cik_or_ticker` |
+| `get_company_concept` | `cik_or_ticker`, `taxonomy`, `tag` |
+| `get_frames_data` | `taxonomy`, `tag`, `unit`, `frame` |
+| `filter_filings` | `filings`, `form_type` |
+| `get_dimensional_facts` | `accession_number`, `cik_or_ticker`, `search_criteria` |
+| `search_facts_by_value` | `cik_or_ticker`, `target_value`, `tolerance` |
+| `build_fact_table` | `cik_or_ticker`, `target_value`, `tolerance`, `options` |
+| `time_series_dimensional_analysis` | `cik_or_ticker` |
+
+## EDGAR access
 
 Set `SEC_USER_AGENT` to your organisation and a monitored contact email before making live requests. Without this setting the server identifies the public project by URL. The SEC can deny requests. See the [SEC developer guidance](https://www.sec.gov/about/developer-resources) and [EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces). The server spaces requests across both hosts by at least 120 ms per process. Coordinate other processes and clients to stay within the SEC’s combined fair access limit.
 

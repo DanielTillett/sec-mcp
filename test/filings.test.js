@@ -94,3 +94,15 @@ test('inline transformations handle decimal commas and reject unrecognised forma
   assert.equal(parseNumericValue('123', { format: 'ixt:unknown' }), null);
   assert.equal(parseNumericValue('—', { format: 'ixt:fixed-zero' }), 0);
 });
+
+test('excluded inline annotations never change a reported amount', () => {
+  const xml = `<xbrl><context id="C"><entity><identifier>1</identifier></entity>
+    <period><instant>2024-01-01</instant></period></context>
+    <ix:nonFraction name="ex:Amount" contextRef="C" unitRef="USD">100<ix:exclude>2</ix:exclude></ix:nonFraction>
+    <ix:nonFraction name="ex:Other" contextRef="C" unitRef="USD"><span>45</span></ix:nonFraction></xbrl>`;
+  for (const tag of ['ix:exclude', 'sup', 'sub', 'ix:footnote']) {
+    const parsed = parseXbrlInstance(xml.replaceAll('ix:exclude', tag), 1);
+    assert.equal(parsed.skippedFacts, 1);
+    assert.deepEqual(parsed.facts.map(fact => fact.value), [45]);
+  }
+});

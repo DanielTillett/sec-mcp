@@ -143,6 +143,15 @@ function parseXbrlInstance(xml, cik) {
       continue;
     }
     const fullTag = inline ? a.name : node.name;
+    // Never concatenate annotations into the reported numeric value.
+    const annotated = $(node).find('*').toArray().some((child) =>
+      ['exclude', 'sup', 'sub', 'footnote'].includes(local(child.name).toLowerCase()) ||
+      (/^ix:/i.test(child.name) && !/^ix:nonfraction$/i.test(child.name)),
+    );
+    if (annotated) {
+      skippedFacts++;
+      continue;
+    }
     const valueRaw = $(node).text().trim();
     const value = parseNumericValue(valueRaw, a);
     if (!fullTag || value === null) {

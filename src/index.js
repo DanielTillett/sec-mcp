@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { calls } = require('./call-scope.js');
 const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
 const {
   StdioServerTransport,
@@ -237,7 +238,7 @@ function checkInputs(args) {
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [tool],
 }));
-server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+server.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => calls.run(extra.signal, async () => {
   try {
     if (params.name !== tool.name) throw new Error('Unknown SEC tool');
     const args = params.arguments ?? {};
@@ -253,7 +254,7 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
       ],
     };
   }
-});
+}));
 server.connect(new StdioServerTransport()).catch((error) => {
   console.error(error.message);
   process.exitCode = 1;

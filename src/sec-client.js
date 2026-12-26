@@ -1,3 +1,4 @@
+const { callSignal } = require('./call-scope.js');
 const axios = require('axios');
 const { setTimeout: delay } = require('node:timers/promises');
 
@@ -5,14 +6,20 @@ const { setTimeout: delay } = require('node:timers/promises');
 let queue = Promise.resolve();
 let lastStart = -Infinity;
 async function request(url, responseType) {
-  queue = queue.then(async () => {
-    const remaining = lastStart + 120 - performance.now();
-    if (remaining > 0) await delay(Math.ceil(remaining));
+  const signal = callSignal();
+  const turn = queue.then(async () => {
+    signal?.throwIfAborted();
+    let remaining;
+    while ((remaining = lastStart + 120 - performance.now()) > 0)
+      await delay(Math.ceil(remaining), undefined, { signal });
+    signal?.throwIfAborted();
     lastStart = performance.now();
   });
-  await queue;
+  queue = turn.catch(() => {});
+  await turn;
   try {
     const { data } = await axios.get(url, {
+      signal,
       responseType,
       timeout: 30000,
       maxContentLength: 64 * 1024 * 1024,

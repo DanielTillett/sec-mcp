@@ -1,323 +1,238 @@
-const { getDimensionalFacts, getCompanySubmissions } = require('./edgar-api.js');
-
-/**
- * Build a comprehensive table of facts around a specific value level
- * @param {string} cikOrTicker - Company CIK or ticker
- * @param {number} targetValue - Target value to search around (e.g., 638000000)
- * @param {number} tolerance - Tolerance range (±) for matching values
- * @param {string} [accessionNumber] - Specific filing accession number
- * @returns {Promise<Object>} Structured table of dimensional facts
- */
-async function buildFactTable(cikOrTicker, targetValue, tolerance = 50000000, accessionNumber = null) {
-  // console.log(`🔍 Building fact table for ${cikOrTicker} around $${(targetValue / 1000000).toFixed(0)}M`);
-  // console.log(`   Tolerance: ±$${(tolerance / 1000000).toFixed(0)}M`);
-  
-  try {
-    let targetAccession = accessionNumber;
-    
-    // If no specific accession, find the most recent Q1 2025 filing
-    if (!targetAccession) {
-      const submissions = await getCompanySubmissions(cikOrTicker);
-      const recentFiling = submissions.recentFilings.find(filing => 
-        filing.form === '10-Q' && 
-        filing.reportDate && 
-        (filing.reportDate.includes('2025-03') || filing.reportDate.includes('2025-06'))
-      ) || submissions.recentFilings[0]; // Fallback to most recent
-      
-      if (!recentFiling) {
-        throw new Error('Could not find suitable filing');
-      }
-      
-      targetAccession = recentFiling.accessionNumber;
-      // console.log(`📋 Using filing: ${recentFiling.form} (${recentFiling.filingDate})`);
-      // console.log(`   Accession: ${targetAccession}`);
-    }
-    
-    // Search for facts within the tolerance range
-    const searchCriteria = {
-      concept: 'Revenue', // Broad search for revenue-related concepts
-      valueRange: {
-        min: targetValue - tolerance,
-        max: targetValue + tolerance
-      }
-    };
-    
-    // Get dimensional facts
-    const factResults = await getDimensionalFacts(cikOrTicker, targetAccession, searchCriteria);
-    
-    // Process and structure the results into a table
-    const tableData = processFactsIntoTable(factResults, targetValue, tolerance);
-    
+const { dimension, local, findDimensionalFacts } = require('./xbrl-parser');
+const member = (fact, key) =>
+  local(dimension(fact, key) || '').replace(/Member$/, '');
+function geography(fact) {
+  const geo = member(fact, 'geography');
+  if (/^(nonus|international|nonunitedstates)$/i.test(geo))
+    return 'International';
+  if (/^(us|unitedstates)$/i.test(geo)) return 'U.S.';
+  return geo || 'Worldwide';
+}
+const format = (n, unit) =>
+  unit === 'USD' ? `$${(n / 1e6).toFixed(1)}M` : `${n} ${unit}`;
+function makeTable(
+  result,
+  targetValue,
+  tolerance,
+  { sortBy = 'deviation', maxRows = 25, showDimensions = true },
+) {
+  const rows = result.matchingFacts.map((f) => {
+    const deviationFromTarget = f.value - targetValue;
+    const hasGeographicDimension = !!dimension(f, 'geography'),
+      hasSegmentDimension = !!dimension(f, 'segment'),
+      hasSubsegmentDimension = !!dimension(f, 'subsegment');
     return {
-      company: factResults.cik,
-      filing: targetAccession,
-      targetValue: targetValue,
-      tolerance: tolerance,
-      searchRange: {
-        min: targetValue - tolerance,
-        max: targetValue + tolerance
-      },
-      table: tableData,
-      summary: generateTableSummary(tableData),
-      source: 'SEC EDGAR XBRL Instance Document Analysis'
+      ...f,
+      valueFormatted: format(f.value, f.unit),
+      deviationFromTarget,
+      deviationFormatted: format(deviationFromTarget, f.unit),
+      exactMatch: f.value === targetValue,
+      dimensionCount: Object.keys(f.dimensions).length,
+      hasGeographicDimension,
+      hasSegmentDimension,
+      hasSubsegmentDimension,
+      businessClassification:
+        member(f, 'subsegment') || member(f, 'segment') || geography(f),
     };
-    
-  } catch (error) {
-    // console.error('Error building fact table:', error.message);
-    throw new Error(`Failed to build fact table: ${error.message}`);
-  }
-}
-
-/**
- * Process XBRL facts into a structured table format
- * @param {Object} factResults - Results from getDimensionalFacts
- * @param {number} targetValue - Target value for highlighting
- * @param {number} tolerance - Tolerance range
- * @returns {Array} Structured table data
- */
-function processFactsIntoTable(factResults, targetValue, tolerance) {
-  const table = [];
-  
-  if (!factResults.matchingFacts || factResults.matchingFacts.length === 0) {
-    return table;
-  }
-  
-  factResults.matchingFacts.forEach((fact, index) => {
-    const numericValue = parseFloat(fact.value) || 0;
-    const isInRange = Math.abs(numericValue - targetValue) <= tolerance;
-    const isExactMatch = Math.abs(numericValue - targetValue) < 1000000; // Within $1M
-    
-    if (isInRange) {
-      const tableRow = {
-        rowNumber: index + 1,
-        concept: fact.concept,
-        namespace: fact.namespace,
-        value: numericValue,
-        valueFormatted: `$${(numericValue / 1000000).toFixed(1)}M`,
-        exactMatch: isExactMatch,
-        deviationFromTarget: numericValue - targetValue,
-        deviationFormatted: `${numericValue > targetValue ? '+' : ''}$${((numericValue - targetValue) / 1000000).toFixed(1)}M`,
-        
-        // Period information
-        periodType: fact.period?.type || 'unknown',
-        periodStart: fact.period?.startDate || fact.period?.instant || 'N/A',
-        periodEnd: fact.period?.endDate || fact.period?.instant || 'N/A',
-        
-        // Dimensional breakdown
-        dimensions: fact.dimensions || {},
-        dimensionCount: Object.keys(fact.dimensions || {}).length,
-        
-        // Context and technical details
-        contextRef: fact.contextRef,
-        unitRef: fact.unitRef,
-        decimals: fact.decimals,
-        scale: fact.scale,
-        
-        // Dimensional analysis
-        hasGeographicDimension: hasGeographicDimension(fact.dimensions),
-        hasSegmentDimension: hasSegmentDimension(fact.dimensions),
-        hasSubsegmentDimension: hasSubsegmentDimension(fact.dimensions),
-        
-        // Business classification
-        businessClassification: classifyBusinessFact(fact)
-      };
-      
-      table.push(tableRow);
-    }
   });
-  
-  // Sort by deviation from target (closest first)
-  table.sort((a, b) => Math.abs(a.deviationFromTarget) - Math.abs(b.deviationFromTarget));
-  
-  return table;
-}
-
-/**
- * Generate a summary of the fact table
- * @param {Array} tableData - Processed table data
- * @returns {Object} Table summary statistics
- */
-function generateTableSummary(tableData) {
+  rows.sort((a, b) =>
+    sortBy === 'value'
+      ? b.value - a.value
+      : sortBy === 'concept'
+        ? a.concept.localeCompare(b.concept)
+        : Math.abs(a.deviationFromTarget) - Math.abs(b.deviationFromTarget),
+  );
+  const table = rows
+    .slice(0, maxRows)
+    .map(({ context, dimensions, ...row }, index) => ({
+      ...row,
+      rowNumber: index + 1,
+      ...(showDimensions ? { dimensions } : {}),
+    }));
+  const count = (key) => rows.filter((row) => row[key]).length;
   const summary = {
-    totalFacts: tableData.length,
-    exactMatches: tableData.filter(row => row.exactMatch).length,
-    conceptTypes: [...new Set(tableData.map(row => row.concept))],
-    
-    // Dimensional analysis
-    factsWithGeography: tableData.filter(row => row.hasGeographicDimension).length,
-    factsWithSegments: tableData.filter(row => row.hasSegmentDimension).length,
-    factsWithSubsegments: tableData.filter(row => row.hasSubsegmentDimension).length,
-    
-    // Value analysis
-    valueRange: {
-      min: Math.min(...tableData.map(row => row.value)),
-      max: Math.max(...tableData.map(row => row.value)),
-      minFormatted: `$${(Math.min(...tableData.map(row => row.value)) / 1000000).toFixed(1)}M`,
-      maxFormatted: `$${(Math.max(...tableData.map(row => row.value)) / 1000000).toFixed(1)}M`
-    },
-    
-    // Business classifications
-    businessTypes: tableData.reduce((acc, row) => {
-      acc[row.businessClassification] = (acc[row.businessClassification] || 0) + 1;
-      return acc;
-    }, {}),
-    
-    // Period analysis
-    periodTypes: [...new Set(tableData.map(row => row.periodType))],
-    uniquePeriods: [...new Set(tableData.map(row => `${row.periodStart} to ${row.periodEnd}`))]
+    totalFacts: rows.length,
+    exactMatches: count('exactMatch'),
+    conceptTypes: [...new Set(rows.map((r) => r.concept))],
+    factsWithGeography: count('hasGeographicDimension'),
+    factsWithSegments: count('hasSegmentDimension'),
+    factsWithSubsegments: count('hasSubsegmentDimension'),
+    periodTypes: [...new Set(rows.map((r) => r.periodType))],
+    uniquePeriods: [
+      ...new Set(rows.map((r) => `${r.periodStart} to ${r.periodEnd}`)),
+    ],
+    businessTypes: Object.fromEntries(
+      Object.entries(Object.groupBy(rows, (r) => r.businessClassification)).map(
+        ([key, group]) => [key, group.length],
+      ),
+    ),
   };
-  
-  return summary;
-}
-
-/**
- * Check if fact has geographic dimensional data
- * @param {Object} dimensions - Dimensional data
- * @returns {boolean} True if geographic dimension exists
- */
-function hasGeographicDimension(dimensions) {
-  if (!dimensions) return false;
-  
-  const geoKeywords = ['geography', 'geographic', 'country', 'region', 'nonus', 'us', 'international'];
-  
-  return Object.keys(dimensions).some(key => 
-    geoKeywords.some(keyword => key.toLowerCase().includes(keyword))
-  ) || Object.values(dimensions).some(value => 
-    geoKeywords.some(keyword => value.toLowerCase().includes(keyword))
-  );
-}
-
-/**
- * Check if fact has business segment dimensional data
- * @param {Object} dimensions - Dimensional data
- * @returns {boolean} True if segment dimension exists
- */
-function hasSegmentDimension(dimensions) {
-  if (!dimensions) return false;
-  
-  const segmentKeywords = ['segment', 'business', 'division', 'medtech', 'pharmaceutical', 'consumer'];
-  
-  return Object.keys(dimensions).some(key => 
-    segmentKeywords.some(keyword => key.toLowerCase().includes(keyword))
-  ) || Object.values(dimensions).some(value => 
-    segmentKeywords.some(keyword => value.toLowerCase().includes(keyword))
-  );
-}
-
-/**
- * Check if fact has subsegment dimensional data
- * @param {Object} dimensions - Dimensional data
- * @returns {boolean} True if subsegment dimension exists
- */
-function hasSubsegmentDimension(dimensions) {
-  if (!dimensions) return false;
-  
-  const subsegmentKeywords = ['subsegment', 'electrophysiology', 'orthopedics', 'surgery', 'vision'];
-  
-  return Object.keys(dimensions).some(key => 
-    subsegmentKeywords.some(keyword => key.toLowerCase().includes(keyword))
-  ) || Object.values(dimensions).some(value => 
-    subsegmentKeywords.some(keyword => value.toLowerCase().includes(keyword))
-  );
-}
-
-/**
- * Classify the business nature of a fact
- * @param {Object} fact - XBRL fact object
- * @returns {string} Business classification
- */
-function classifyBusinessFact(fact) {
-  const concept = fact.concept.toLowerCase();
-  const dimensions = fact.dimensions || {};
-  
-  // Check for revenue concepts
-  if (concept.includes('revenue') || concept.includes('sales')) {
-    if (hasSubsegmentDimension(dimensions)) {
-      return 'Subsegment Revenue';
-    } else if (hasSegmentDimension(dimensions)) {
-      return 'Segment Revenue';
-    } else if (hasGeographicDimension(dimensions)) {
-      return 'Geographic Revenue';
-    } else {
-      return 'Total Revenue';
-    }
+  if (rows.length) {
+    const values = rows.map((r) => r.value);
+    const min = Math.min(...values),
+      max = Math.max(...values);
+    summary.valueRange = {
+      min,
+      max,
+      minFormatted: format(min, rows[0].unit),
+      maxFormatted: format(max, rows[0].unit),
+    };
   }
-  
-  // Check for other financial concepts
-  if (concept.includes('asset')) return 'Assets';
-  if (concept.includes('liability')) return 'Liabilities';
-  if (concept.includes('equity')) return 'Equity';
-  if (concept.includes('expense')) return 'Expenses';
-  if (concept.includes('income')) return 'Income';
-  
-  return 'Other Financial Metric';
+  const formattedTable = showDimensions
+    ? table
+        .map(
+          (r) =>
+            `${r.rowNumber}. ${r.fullTag} ${r.valueFormatted} ${r.periodEnd} ${Object.values(r.dimensions).join(', ')}`,
+        )
+        .join('\n')
+    : undefined;
+  return {
+    company: result.cik,
+    filing: result.accessionNumber,
+    xbrlUrl: result.xbrlUrl,
+    skippedFacts: result.skippedFacts,
+    warnings: result.warnings,
+    targetValue,
+    tolerance,
+    searchRange: result.criteria.valueRange,
+    table,
+    summary,
+    formattedTable,
+    source: result.source,
+  };
 }
-
-/**
- * Format the fact table for display
- * @param {Array} tableData - Processed table data
- * @param {Object} options - Formatting options
- * @returns {string} Formatted table string
- */
-function formatFactTable(tableData, options = {}) {
-  const { maxRows = 20, showDimensions = true, highlightExact = true } = options;
-  
-  let output = '';
-  
-  // Table header
-  output += '📊 DIMENSIONAL FACT TABLE\n';
-  output += '═'.repeat(120) + '\n';
-  output += sprintf('%-3s %-30s %-12s %-8s %-20s %-15s %-25s\n', 
-    '#', 'Concept', 'Value', 'Match', 'Period', 'Dimensions', 'Classification');
-  output += '─'.repeat(120) + '\n';
-  
-  // Table rows
-  const displayRows = tableData.slice(0, maxRows);
-  
-  displayRows.forEach(row => {
-    const matchIndicator = row.exactMatch ? '🎯' : (Math.abs(row.deviationFromTarget) < 10000000 ? '📍' : '○');
-    const dimensionSummary = Object.keys(row.dimensions).length > 0 ? 
-      `${Object.keys(row.dimensions).length} dims` : 'No dims';
-    
-    output += sprintf('%-3s %-30s %-12s %-8s %-20s %-15s %-25s\n',
-      row.rowNumber,
-      row.concept.substring(0, 28),
-      row.valueFormatted,
-      matchIndicator,
-      `${row.periodStart} to ${row.periodEnd}`.substring(0, 18),
-      dimensionSummary,
-      row.businessClassification.substring(0, 23)
+function quarterlyFacts(parsed, filing, options) {
+  const { reportDate, accessionNumber, filingDate } = filing;
+  // Use the closest calendar quarter end for 52/53-week reporting years.
+  const end = new Date(reportDate);
+  const year = end.getUTCFullYear();
+  const nearest = [0, 3, 6, 9, 12]
+    .map((m) => new Date(Date.UTC(year, m, 0)))
+    .sort((a, b) => Math.abs(a - end) - Math.abs(b - end))[0];
+  const period = `Q${Math.ceil((nearest.getUTCMonth() + 1) / 3)} ${nearest.getUTCFullYear()}`;
+  const dimensions = options.subsegment
+    ? { subsegment: options.subsegment }
+    : {};
+  const matches = findDimensionalFacts(parsed, {
+    dimensions,
+    unit: options.unit,
+    valueRange: { min: options.minValue },
+  });
+  const rows = [];
+  for (const fact of matches) {
+    if (
+      ![fact.fullTag, fact.concept].includes(options.concept) ||
+      fact.periodEnd !== reportDate
+    )
+      continue;
+    if (!options.includeGeography && dimension(fact, 'geography')) continue;
+    const days =
+      (Date.parse(reportDate) - Date.parse(fact.periodStart)) / 86400000 + 1;
+    if (fact.periodType === 'duration' && !(days >= 80 && days <= 100))
+      continue;
+    const row = {
+      ...fact,
+      period,
+      filingDate,
+      reportDate,
+      accessionNumber,
+      geography: geography(fact),
+      segment: member(fact, 'segment') || 'Total',
+      subsegment: member(fact, 'subsegment') || 'Total',
+      valueFormatted: format(fact.value, fact.unit),
+      source: parsed.xbrlUrl,
+    };
+    rows.push(row);
+  }
+  return rows;
+}
+function seriesKey(row) {
+  return JSON.stringify([
+    row.fullTag,
+    row.unit,
+    row.periodType,
+    Object.entries(row.dimensions).sort(),
+  ]);
+}
+function makeSeries(company, table, options) {
+  const groups = Object.groupBy(table, (row) => row.periodEnd);
+  const dates = Object.keys(groups).sort().reverse(),
+    periods = dates.map((d) => groups[d][0].period);
+  const labels = periods.map((label, i) =>
+    periods.indexOf(label) === periods.lastIndexOf(label) ? label : dates[i],
+  );
+  const growthRates = {},
+    geographicMix = {};
+  for (const [i, date] of dates.entries()) {
+    const rows = groups[date],
+      prior = groups[dates[i + 1]];
+    // A geographic split is meaningful only for a single series with an explicit total.
+    const totals = rows.filter((r) => !Object.keys(r.dimensions).length);
+    const parts = rows.filter(
+      (r) =>
+        dimension(r, 'geography') && Object.keys(r.dimensions).length === 1,
     );
-    
-    if (showDimensions && Object.keys(row.dimensions).length > 0) {
-      Object.entries(row.dimensions).forEach(([dim, member]) => {
-        output += sprintf('    🏷️  %-20s: %s\n', dim.substring(0, 18), member.substring(0, 40));
-      });
-      output += '\n';
+    if (
+      totals.length === 1 &&
+      totals[0].value > 0 &&
+      parts.length &&
+      new Set(parts.map((r) => r.geography)).size === parts.length &&
+      parts.every(
+        (r) =>
+          r.fullTag === totals[0].fullTag &&
+          r.periodStart === totals[0].periodStart,
+      ) &&
+      parts.reduce((sum, r) => sum + r.value, 0) === totals[0].value
+    ) {
+      geographicMix[labels[i]] = Object.fromEntries(
+        parts.map((r) => [
+          r.geography,
+          { value: r.value, percentage: (100 * r.value) / totals[0].value },
+        ]),
+      );
     }
-  });
-  
-  return output;
+    const gap = (Date.parse(date) - Date.parse(dates[i + 1])) / 86400000;
+    if (!prior || !options.showGrowthRates || gap < 80 || gap > 100) continue;
+    const changes = Object.create(null);
+    const currentGroups = Object.groupBy(rows, seriesKey),
+      priorGroups = Object.groupBy(prior, seriesKey);
+    for (const [key, group] of Object.entries(currentGroups)) {
+      if (group.length !== 1 || priorGroups[key]?.length !== 1) continue;
+      const row = group[0],
+        old = priorGroups[key][0];
+      if (!old.value) continue;
+      const label =
+        rows.filter((r) => r.geography === row.geography).length === 1
+          ? row.geography
+          : key;
+      changes[label] = {
+        current: row.value,
+        prior: old.value,
+        growthRate: Number(
+          ((100 * (row.value - old.value)) / old.value).toFixed(1),
+        ),
+      };
+    }
+    if (Object.keys(changes).length)
+      growthRates[`${labels[i]}_vs_${labels[i + 1]}`] = changes;
+  }
+  if (options.sortBy === 'value') table.sort((a, b) => b.value - a.value);
+  if (options.sortBy === 'geography')
+    table.sort((a, b) => a.geography.localeCompare(b.geography));
+  return {
+    company,
+    concept: options.concept,
+    subsegment: options.subsegment ?? null,
+    periods: labels,
+    periodEnds: dates,
+    table,
+    analysis: { geographicMix, growthRates },
+    summary: {
+      totalPeriods: periods.length,
+      totalFacts: table.length,
+      geographicBreakdown: geographicMix,
+      growthTrends: growthRates,
+    },
+  };
 }
-
-// Simple sprintf implementation for formatting
-function sprintf(format, ...args) {
-  let i = 0;
-  return format.replace(/%[-+0-9.]*[sd]/g, (match) => {
-    const arg = args[i++];
-    if (match.includes('s')) return String(arg);
-    if (match.includes('d')) return Number(arg);
-    return arg;
-  });
-}
-
-module.exports = {
-  buildFactTable,
-  processFactsIntoTable,
-  generateTableSummary,
-  formatFactTable,
-  hasGeographicDimension,
-  hasSegmentDimension,
-  hasSubsegmentDimension,
-  classifyBusinessFact
-};
+module.exports = { makeTable, quarterlyFacts, makeSeries };

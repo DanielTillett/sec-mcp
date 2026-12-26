@@ -1,16 +1,15 @@
 {
   "name": "@openpharma-org/sec-mcp-server",
-  "version": "0.0.1",
-  "description": "MCP server for SEC EDGAR (Electronic Data Gathering, Analysis, and Retrieval) system data access. Provides search and retrieval of company filings, financial statements, and XBRL data from the U.S. Securities and Exchange Commission using the official EDGAR API.",
+  "version": "0.1.0",
+  "description": "SEC EDGAR filings, XBRL facts and dimensional reports over MCP",
   "main": "src/index.js",
   "bin": {
     "sec-mcp-server": "src/index.js"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --test test/*.test.js",
     "start": "node src/index.js",
-    "build": "mkdir -p build && cp -r src/* build/",
-    "prebuild": "rm -rf build"
+    "build": "node -e \"const fs=require('node:fs'); fs.cpSync('src','build',{recursive:true}); fs.chmodSync('build/index.js',0o755)\""
   },
   "keywords": [
     "mcp",
@@ -33,15 +32,16 @@
   "type": "commonjs",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/openpharma-org/sec-mcp-server.git"
+    "url": "https://github.com/DanielTillett/sec-mcp"
   },
-  "homepage": "https://github.com/openpharma-org/sec-mcp-server",
+  "homepage": "https://github.com/DanielTillett/sec-mcp",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.15.0",
-    "axios": "^1.10.0"
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "axios": "^1.23.0",
+    "cheerio": "^1.2.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=26.0.0"
   },
   "files": [
     "src/",
